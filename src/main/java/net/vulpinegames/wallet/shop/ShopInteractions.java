@@ -88,8 +88,66 @@ public final class ShopInteractions {
 		SignShop.Sign sign = SignShop.Sign.at(level, pos);
 		if (sign == null || !sign.isWaxed()) return false;
 
-		trade(ks, player, level, existingShop);
+		trade(ks, player, level, signKey, existingShop);
 		return true;
+	}
+
+	/**
+	 * /wallet shop recreate: re-read the chest of the shop sign the player looks
+	 * at, exactly as creating the shop did, and make that the new bundle. Type
+	 * and price stay. Only the owner may do it, and only an admin may change a
+	 * server or infinite shop - their stock is minted or paid by the server, so
+	 * whoever sets the bundle sets what the server hands out.
+	 */
+	public static int recreateShop(WalletServer ks, ServerPlayer player) {
+		SignRaytrace.Hit hit = SignRaytrace.shopSignLookedAt(player, ks.shopCache());
+		ShopDao.Shop shop = hit != null ? ks.shops().getShop(hit.signKey()) : null;
+		if (shop == null) {
+			player.sendSystemMessage(Msg.red("Look at one of your shop signs first"));
+			return 0;
+		}
+		boolean admin = player.hasPermissions(2);
+		if (!admin && !player.getStringUUID().equals(shop.owner())) {
+			player.sendSystemMessage(Msg.red("That is not your shop"));
+			return 0;
+		}
+		if (!admin && (shop.isServer() || shop.isInfinite())) {
+			player.sendSystemMessage(Msg.red("Only an admin can change a server or infinite shop"));
+			return 0;
+		}
+
+		ServerLevel level = (ServerLevel) player.level();
+		BlockPos chestPos = SignShop.attachedBlockPos(level.getBlockState(hit.pos()), hit.pos());
+		ShopInventory chestInv = chestPos != null ? Wallet.xplat().inventoryAt(level, chestPos) : null;
+		if (chestInv == null) {
+			player.sendSystemMessage(Msg.red("Shop chest not found"));
+			return 0;
+		}
+
+		String itemTemplate = ShopTemplates.serializeInventory(level, chestInv);
+		if ("[]".equals(itemTemplate)) {
+			player.sendSystemMessage(Msg.red("Put one bundle of the new items in the chest first"));
+			return 0;
+		}
+		if (itemTemplate.equals(shop.itemTemplate())) {
+			player.sendSystemMessage(Msg.yellow("The shop already trades exactly what is in the chest"));
+			return 1;
+		}
+		if (!ks.shops().setItemTemplate(hit.signKey(), Positions.blockKey(level, chestPos), itemTemplate)) {
+			player.sendSystemMessage(Msg.red("Could not update the shop, check the server log"));
+			return 0;
+		}
+
+		String before = ItemText.itemListText(templateRefs(shop.itemTemplate()));
+		List<ItemText.ItemRef> refs = templateRefs(itemTemplate);
+		Wallet.LOGGER.info("[Wallet] {} recreated shop {}: [{}] -> [{}]",
+			player.getName().getString(), hit.signKey(), before, ItemText.itemListText(refs));
+		player.sendSystemMessage(Msg.empty()
+			.append(Msg.gold("Shop updated! Shop is now " + (shop.isBuy() ? "selling to users " : "buying from users ")))
+			.append(ItemText.itemListComponent(refs))
+			.append(Msg.gold(" for "))
+			.append(Msg.green(shop.price() + "$")));
+		return 1;
 	}
 
 	private static boolean tryCreateShop(WalletServer ks, ServerPlayer player, ServerLevel level, BlockPos pos, String signKey) {
@@ -155,7 +213,7 @@ public final class ShopInteractions {
 		return true;
 	}
 
-	private static void trade(WalletServer ks, ServerPlayer player, ServerLevel level, ShopDao.Shop shop) {
+	private static void trade(WalletServer ks, ServerPlayer player, ServerLevel level, String signKey, ShopDao.Shop shop) {
 		MinecraftServer server = level.getServer();
 		boolean strict = ks.config().strictItemMatch;
 
@@ -245,6 +303,7 @@ public final class ShopInteractions {
 
 			ks.history().addEntry(buyerUuid, "shop_buy", price, ownerName, itemsStr);
 			ks.history().addEntry(ownerUuid, "shop_sell", price, buyerName, itemsStr);
+			ks.shops().recordTrade(signKey, ownerUuid, ownerName, buyerUuid, buyerName, shop.type(), price, itemsStr);
 
 			player.sendSystemMessage(Msg.empty()
 				.append(Msg.gold("Purchased "))
@@ -331,6 +390,7 @@ public final class ShopInteractions {
 
 			ks.history().addEntry(buyerUuid, "shop_sell", price, ownerName, itemsStr);
 			ks.history().addEntry(ownerUuid, "shop_buy", price, buyerName, itemsStr);
+			ks.shops().recordTrade(signKey, ownerUuid, ownerName, buyerUuid, buyerName, shop.type(), price, itemsStr);
 
 			player.sendSystemMessage(Msg.empty()
 				.append(Msg.gold("Sold "))

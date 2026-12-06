@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +20,10 @@ public final class ShopDao {
 			return "BUY".equals(type);
 		}
 	}
+
+	/** One completed trade at a shop sign; customer is the player who clicked. */
+	public record Trade(String ownerUuid, String ownerName, String customerUuid, String customerName,
+	                    String type, int price, String items, long time) {}
 
 	private final Database db;
 
@@ -86,6 +91,33 @@ public final class ShopDao {
 		}
 	}
 
+	/** Replaces what one trade moves; also re-stamps chest_pos from the sign. */
+	public boolean setItemTemplate(String signKey, String chestPos, String itemTemplate) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement(
+			     "UPDATE wallet_shops SET item_template = ?, chest_pos = ? WHERE sign_key = ?")) {
+			stmt.setString(1, itemTemplate);
+			stmt.setString(2, chestPos);
+			stmt.setString(3, signKey);
+			return stmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] setItemTemplate error: {}", e.toString());
+			return false;
+		}
+	}
+
+	public boolean setOwner(String signKey, String ownerUuid) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement("UPDATE wallet_shops SET owner_uuid = ? WHERE sign_key = ?")) {
+			stmt.setString(1, ownerUuid);
+			stmt.setString(2, signKey);
+			return stmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] setOwner error: {}", e.toString());
+			return false;
+		}
+	}
+
 	public Shop getShop(String signKey) {
 		try (Connection conn = db.getConnection();
 		     PreparedStatement stmt = conn.prepareStatement("SELECT * FROM wallet_shops WHERE sign_key = ?")) {
@@ -136,6 +168,69 @@ public final class ShopDao {
 			Wallet.LOGGER.error("[Wallet] getAllSignKeys error: {}", e.toString());
 		}
 		return keys;
+	}
+
+	/** Appends a trade to wallet_shop_trades. Logged, never thrown: the trade itself already happened. */
+	public void recordTrade(String signKey, String ownerUuid, String ownerName, String customerUuid,
+	                        String customerName, String type, int price, String items) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement(
+			     "INSERT INTO wallet_shop_trades (sign_key, owner_uuid, owner_name, customer_uuid, customer_name, " +
+			     "shop_type, price, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+			stmt.setString(1, signKey);
+			stmt.setString(2, ownerUuid);
+			stmt.setString(3, ownerName);
+			stmt.setString(4, customerUuid);
+			stmt.setString(5, customerName);
+			stmt.setString(6, type);
+			stmt.setInt(7, price);
+			stmt.setString(8, items);
+			stmt.executeUpdate();
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] recordTrade error for {}: {}", signKey, e.toString());
+		}
+	}
+
+	/** Newest first; -1 from countTrades means the query failed. */
+	public List<Trade> getTrades(String signKey, int limit, int offset) {
+		List<Trade> trades = new ArrayList<>();
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement(
+			     "SELECT * FROM wallet_shop_trades WHERE sign_key = ? ORDER BY id DESC LIMIT ? OFFSET ?")) {
+			stmt.setString(1, signKey);
+			stmt.setInt(2, limit);
+			stmt.setInt(3, offset);
+			try (ResultSet rs = stmt.executeQuery()) {
+				while (rs.next()) {
+					Timestamp ts = rs.getTimestamp("created_at");
+					trades.add(new Trade(
+						rs.getString("owner_uuid"),
+						rs.getString("owner_name"),
+						rs.getString("customer_uuid"),
+						rs.getString("customer_name"),
+						rs.getString("shop_type"),
+						rs.getInt("price"),
+						rs.getString("items"),
+						ts != null ? ts.getTime() : 0L));
+				}
+			}
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] getTrades error: {}", e.toString());
+		}
+		return trades;
+	}
+
+	public int countTrades(String signKey) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement("SELECT COUNT(*) FROM wallet_shop_trades WHERE sign_key = ?")) {
+			stmt.setString(1, signKey);
+			try (ResultSet rs = stmt.executeQuery()) {
+				return rs.next() ? rs.getInt(1) : 0;
+			}
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] countTrades error: {}", e.toString());
+			return -1;
+		}
 	}
 
 	private static Shop readShop(ResultSet rs) throws SQLException {
