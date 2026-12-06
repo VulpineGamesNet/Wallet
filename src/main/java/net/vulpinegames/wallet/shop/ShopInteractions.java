@@ -88,7 +88,7 @@ public final class ShopInteractions {
 		SignShop.Sign sign = SignShop.Sign.at(level, pos);
 		if (sign == null || !sign.isWaxed()) return false;
 
-		trade(ks, player, level, existingShop);
+		trade(ks, player, level, signKey, existingShop);
 		return true;
 	}
 
@@ -155,7 +155,7 @@ public final class ShopInteractions {
 		return true;
 	}
 
-	private static void trade(WalletServer ks, ServerPlayer player, ServerLevel level, ShopDao.Shop shop) {
+	private static void trade(WalletServer ks, ServerPlayer player, ServerLevel level, String signKey, ShopDao.Shop shop) {
 		MinecraftServer server = level.getServer();
 		boolean strict = ks.config().strictItemMatch;
 
@@ -245,6 +245,7 @@ public final class ShopInteractions {
 
 			ks.history().addEntry(buyerUuid, "shop_buy", price, ownerName, itemsStr);
 			ks.history().addEntry(ownerUuid, "shop_sell", price, buyerName, itemsStr);
+			ks.shops().recordTrade(signKey, ownerUuid, ownerName, buyerUuid, buyerName, shop.type(), price, itemsStr);
 
 			player.sendSystemMessage(Msg.empty()
 				.append(Msg.gold("Purchased "))
@@ -331,6 +332,7 @@ public final class ShopInteractions {
 
 			ks.history().addEntry(buyerUuid, "shop_sell", price, ownerName, itemsStr);
 			ks.history().addEntry(ownerUuid, "shop_buy", price, buyerName, itemsStr);
+			ks.shops().recordTrade(signKey, ownerUuid, ownerName, buyerUuid, buyerName, shop.type(), price, itemsStr);
 
 			player.sendSystemMessage(Msg.empty()
 				.append(Msg.gold("Sold "))
