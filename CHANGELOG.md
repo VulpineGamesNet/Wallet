@@ -4,6 +4,11 @@
 
 First stable release.
 
+- `/wallet shop recreate`: look at your own shop sign and the chest's current contents become the new
+  bundle, keeping type and price. Use it when a shop was created with the wrong bundle. Server and
+  infinite shops can only be changed by an admin.
+- `/wallet admin shop set_owner <player>`: give the shop you look at to another player. Every shop
+  on the same chest (both halves of a double chest) moves with it, since a chest serves one owner.
 - `/wallet admin shop history [page]` lists the trades at the shop sign you look at, newest first,
   with time, customer, items, price and the owner at the time. `/wallet admin shop history at <x y z>
   [page]` does the same by sign position, so a broken or removed shop still shows its trades.

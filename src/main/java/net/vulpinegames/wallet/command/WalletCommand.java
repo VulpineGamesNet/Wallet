@@ -15,6 +15,7 @@ import net.vulpinegames.wallet.chat.Msg;
 import net.vulpinegames.wallet.coin.CoinDenomination;
 import net.vulpinegames.wallet.coin.Coins;
 import net.vulpinegames.wallet.db.HistoryDao;
+import net.vulpinegames.wallet.shop.ShopInteractions;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -115,8 +116,14 @@ public final class WalletCommand {
 					CommandSourceStack src = ctx.getSource();
 					src.sendSystemMessage(Msg.gold("=== Shop Commands ==="));
 					src.sendSystemMessage(Msg.yellow("/wallet shop help").append(Msg.gray(" - Shop creation guide")));
+					src.sendSystemMessage(Msg.yellow("/wallet shop recreate").append(Msg.gray(" - Look at your shop sign: the chest's current contents become the new bundle")));
 					return 1;
 				})
+				.then(Commands.literal("recreate")
+					.executes(ctx -> {
+						ServerPlayer player = playerOrFail(ctx);
+						return player == null ? 0 : ShopInteractions.recreateShop(ks(), player);
+					}))
 				.then(Commands.literal("help")
 					.executes(ctx -> {
 						CommandSourceStack src = ctx.getSource();
@@ -134,6 +141,8 @@ public final class WalletCommand {
 						src.sendSystemMessage(Msg.gray("Right-click shop sign to buy/sell"));
 						src.sendSystemMessage(Msg.gray("Shift+click existing shop to see info"));
 						src.sendSystemMessage(Msg.gray("Break sign or chest to remove shop"));
+						src.sendSystemMessage(Msg.gray("Wrong bundle? Put one bundle in the chest, look at the sign, ")
+							.append(Msg.yellow("/wallet shop recreate")));
 						return 1;
 					})))
 

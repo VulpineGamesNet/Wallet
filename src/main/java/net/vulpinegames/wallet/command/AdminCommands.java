@@ -20,11 +20,14 @@ import net.vulpinegames.wallet.db.HistoryDao;
 import net.vulpinegames.wallet.db.ShopDao;
 import net.vulpinegames.wallet.db.WalletDao;
 import net.vulpinegames.wallet.shop.SignRaytrace;
+import net.vulpinegames.wallet.shop.SignShop;
 import net.vulpinegames.wallet.world.PlayerNames;
 import net.vulpinegames.wallet.world.Positions;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -80,6 +83,9 @@ final class AdminCommands {
 							.executes(ctx -> shopHistoryAt(ctx, 1))
 							.then(Commands.argument("page", IntegerArgumentType.integer(1))
 								.executes(ctx -> shopHistoryAt(ctx, IntegerArgumentType.getInteger(ctx, "page")))))))
+				.then(Commands.literal("set_owner")
+					.then(Commands.argument("player", GameProfileArgument.gameProfile())
+						.executes(AdminCommands::setShopOwner)))
 				.then(Commands.literal("convert-to-server")
 					.executes(ctx -> toggleShopFlag(ctx, "server")))
 				.then(Commands.literal("convert-to-infinite")
@@ -170,6 +176,7 @@ final class AdminCommands {
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop list [player]").append(Msg.gray(" - List shops, [S]erver / [I]nfinite")));
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop history [page]").append(Msg.gray(" - Trades at the shop sign you look at")));
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop history at <x y z> [page]").append(Msg.gray(" - Trades at a sign position, even a removed shop")));
+		src.sendSystemMessage(Msg.yellow("/wallet admin shop set_owner <player>").append(Msg.gray(" - Give the shop you look at (and every shop on its chest) to a player")));
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop convert-to-server").append(Msg.gray(" - Toggle the shop you look at between server- and player-owned")));
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop convert-to-infinite").append(Msg.gray(" - Toggle infinite stock on the shop you look at")));
 		src.sendSystemMessage(Msg.yellow("/wallet admin shop server-balance [amount]").append(Msg.gray(" - Show or set the server wallet")));
@@ -389,6 +396,73 @@ final class AdminCommands {
 		} else {
 			ctx.getSource().sendSystemMessage(Msg.gray("Total: " + count + " shops"));
 		}
+		return 1;
+	}
+
+	/**
+	 * Moves the shop the admin looks at to another owner. A chest serves one
+	 * owner - creation refuses a second owner's shop on it, and protection
+	 * assumes it - so every shop on that chest, both halves of a double chest
+	 * included, moves together.
+	 */
+	private static int setShopOwner(CommandContext<CommandSourceStack> ctx) {
+		ServerPlayer admin = playerOrFail(ctx);
+		if (admin == null) return 0;
+		GameProfile prof = firstProfileOrFail(ctx, "player");
+		if (prof == null) return 0;
+
+		SignRaytrace.Hit looking = SignRaytrace.shopSignLookedAt(admin, ks().shopCache());
+		ShopDao.Shop shop = looking != null ? ks().shops().getShop(looking.signKey()) : null;
+		if (shop == null) {
+			ctx.getSource().sendFailure(Msg.red("Look at a shop sign first"));
+			return 0;
+		}
+		String newOwner = prof.getId().toString();
+		MinecraftServer srv = ctx.getSource().getServer();
+		String oldName = PlayerNames.byUuid(srv, shop.owner());
+
+		var level = admin.level();
+		Set<String> signKeys = new LinkedHashSet<>();
+		signKeys.add(looking.signKey());
+		BlockPos chestPos = SignShop.attachedBlockPos(level.getBlockState(looking.pos()), looking.pos());
+		if (chestPos != null) {
+			BlockPos otherHalf = SignShop.otherChestHalf(level.getBlockState(chestPos), chestPos);
+			for (BlockPos cp : otherHalf != null ? new BlockPos[]{chestPos, otherHalf} : new BlockPos[]{chestPos}) {
+				signKeys.addAll(ks().shops().getShopsByChestPos(Positions.blockKey(level, cp)));
+			}
+		}
+
+		int moved = 0;
+		int already = 0;
+		for (String key : signKeys) {
+			ShopDao.Shop s = ks().shops().getShop(key);
+			if (s == null) continue;
+			if (newOwner.equals(s.owner())) {
+				already++;
+				continue;
+			}
+			if (ks().shops().setOwner(key, newOwner)) {
+				moved++;
+				net.vulpinegames.wallet.Wallet.LOGGER.info("[Wallet] {} set owner of shop {}: {} -> {}",
+					admin.getName().getString(), key, s.owner(), newOwner);
+			}
+		}
+
+		if (moved == 0) {
+			if (already > 0) {
+				ctx.getSource().sendFailure(Msg.yellow(prof.getName()).append(Msg.red(" already owns this shop")));
+			} else {
+				ctx.getSource().sendFailure(Msg.red("Could not change the owner, check the server log"));
+			}
+			return 0;
+		}
+		MutableComponent msg = Msg.gold("Shop moved from ")
+			.append(Msg.yellow(oldName))
+			.append(Msg.gold(" to "))
+			.append(Msg.aqua(prof.getName()));
+		if (moved > 1) msg.append(Msg.gray(" (" + moved + " shops on this chest moved together)"));
+		if (shop.isServer()) msg.append(Msg.gray(" - still a server shop, its money stays with the server wallet"));
+		ctx.getSource().sendSystemMessage(msg);
 		return 1;
 	}
 

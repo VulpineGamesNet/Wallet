@@ -91,6 +91,33 @@ public final class ShopDao {
 		}
 	}
 
+	/** Replaces what one trade moves; also re-stamps chest_pos from the sign. */
+	public boolean setItemTemplate(String signKey, String chestPos, String itemTemplate) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement(
+			     "UPDATE wallet_shops SET item_template = ?, chest_pos = ? WHERE sign_key = ?")) {
+			stmt.setString(1, itemTemplate);
+			stmt.setString(2, chestPos);
+			stmt.setString(3, signKey);
+			return stmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] setItemTemplate error: {}", e.toString());
+			return false;
+		}
+	}
+
+	public boolean setOwner(String signKey, String ownerUuid) {
+		try (Connection conn = db.getConnection();
+		     PreparedStatement stmt = conn.prepareStatement("UPDATE wallet_shops SET owner_uuid = ? WHERE sign_key = ?")) {
+			stmt.setString(1, ownerUuid);
+			stmt.setString(2, signKey);
+			return stmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			Wallet.LOGGER.error("[Wallet] setOwner error: {}", e.toString());
+			return false;
+		}
+	}
+
 	public Shop getShop(String signKey) {
 		try (Connection conn = db.getConnection();
 		     PreparedStatement stmt = conn.prepareStatement("SELECT * FROM wallet_shops WHERE sign_key = ?")) {
