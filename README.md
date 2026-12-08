@@ -18,11 +18,26 @@ so running both causes no conflict).
 |---|---|---|---|
 | `wallet-*-forge+1.20.1` | 1.20.1 | Forge 47.x | DeceasedCraft |
 | `wallet-*-neoforge+1.21.1` | 1.21.1 | NeoForge 21.1.x | ATM10 |
-| `wallet-*-fabric+1.20.1 / +1.21.1` | 1.20.1 / 1.21.1 | Fabric | build-only |
+| `wallet-*-fabric+1.20.1 / +1.21.1` | 1.20.1 / 1.21.1 | Fabric | build-only, not published |
 
 Built with [Stonecutter](https://stonecutter.kikugie.dev/) (version axis) and
-per-loader source scopes in one tree. HikariCP and the MariaDB JDBC driver ship
-jar-in-jar.
+per-loader source scopes in one tree. HikariCP, the MariaDB JDBC driver and
+sqlite-jdbc ship jar-in-jar.
+
+## Publishing
+
+`publishMods` uploads the loaders listed in `publish.loaders`
+(`stonecutter.properties.toml`) to each platform whose project ID is set
+(`PUB_CURSEFORGE_PROJECT_ID`, `PUB_MODRINTH_PROJECT_ID`). The upload notes are
+the first `## ` section of `CHANGELOG.md`; the release workflow refuses a tag
+that is not that section's heading. The CurseForge page text lives in
+`docs/curseforge-description.md`. The release workflow also builds the coin
+texture resource pack (`./gradlew coinResourcePack`, one zip for 1.20.1 and
+1.21.1) and attaches it to the GitHub release, so
+`releases/latest/download/wallet-coins.zip` is a permanent link to the newest
+pack. The CurseForge project is "Wallet Economy"
+(slug `wallet-economy`, since `wallet` is another mod); addons declare it as
+their required CurseForge dependency.
 
 ## Building
 
@@ -40,7 +55,7 @@ SQLite database at `<world>/wallet.db` - drop the jar in `mods/` and the
 economy works. MySQL is the opt-in for networks that want an external or
 shared database:
 
-`config/kubeshop.json` (falls back to the legacy `kubejs/config/kubeshop.json`
+`config/wallet.json` (falls back to the legacy `kubejs/config/kubeshop.json`
 so the scripts' config keeps working):
 
 ```json
@@ -117,30 +132,27 @@ right-click to create; vanilla wall signs and FramedBlocks' framed wall sign
 conversion, admin tools.
 See the servers' READMEs for the player-facing docs.
 
-**Plots are deliberately NOT in this mod.** They stay a KubeJS feature: the
-standalone `plots_command.js` in each server repo grafts `/wallet plot` and
-`/wallet admin plot` onto this mod's command tree (Brigadier merges same-name
-roots), owns the `kubeshop_plots` table (this mod's migration leaves it
-untouched), and pays through `wallet_balances`/`wallet_history` - the same
-schema-is-the-API coupling `archive_event.js` has. The claim-mod integrations
-(FTB Chunks / OPAC) live in those scripts, so this mod needs no claim mod for
-anything: shops are fully self-protected.
-
-Coin world loot ships as an embedded datapack (`neoforge:add_table` global
-loot modifiers) - active on the 1.21.1 NeoForge target, inert elsewhere. On
-Forge 1.20.1 coin loot is config-driven instead - see "Coin loot" below.
+**Plots are not in this mod.** They live in the
+[WalletPlots](https://github.com/VulpineGamesNet/WalletPlots) addon, which
+grafts `/wallet plot` and `/wallet admin plot` onto this mod's command tree
+and owns its own table. The claim-mod integrations (FTB Chunks / OPAC) live
+there, so this mod needs no claim mod for anything: shops are fully
+self-protected. The auction house is the
+[WalletAuction](https://github.com/VulpineGamesNet/WalletAuction) addon.
 
 ## Coin loot (config-driven)
 
 Optional `coinLoot` block in `config/wallet.json`; without it (or with
-`"enabled": false`) nothing changes. Two rule lists:
+`"enabled": false`) nothing changes. Same on Forge 1.20.1 and NeoForge 1.21.1.
+Two rule lists:
 
 - `chests`: `match` = regexes against the loot table id, **first matching rule
-  wins**, so list the rarest class first. Wired on Forge 1.20.1 through one
-  global loot modifier (`wallet:coin_chest`); it skips block and entity loot
-  whatever the regex says. Lootr fills each player's copy through the loot
-  table, so every player gets their own roll per container.
-- `mobs`: `entities` = exact entity type ids. Wired on Forge 1.20.1; pays only
+  wins**, so list the rarest class first. Wired through one global loot
+  modifier (`wallet:coin_chest`, listed in `data/forge/...` on Forge and
+  `data/neoforge/...` on NeoForge); it skips block and entity loot whatever
+  the regex says. Lootr fills each player's copy through the loot table, so
+  every player gets their own roll per container.
+- `mobs`: `entities` = exact entity type ids. Wired on Forge and NeoForge; pays only
   when a real player (not a FakePlayer) killed the mob or hit it within the
   vanilla 5 s window, and only with `doMobLoot` on. Coins spawn into the world
   directly, so InControl `removeall` or corpse mods cannot remove them.
@@ -153,7 +165,10 @@ economy itself is unaffected. `/wallet admin reload` applies changes.
 `/wallet admin coinloot [days]` shows what was minted per UTC day and per rule
 (`<world>/wallet-coinloot.json`) - coins are items, so this is the only record
 until they are deposited. DeceasedCraft's rule set, tuned to about $500 per
-3 h of play: `docs/coin-loot-deceasedcraft.json`.
+3 h of play: `docs/coin-loot-deceasedcraft.json`. ATM10's rule set,
+converted from the data pack that 0.1.0 and earlier shipped on NeoForge (same
+tables, chances and coins): `docs/coin-loot-atm10.json` - it must be in ATM10's
+config before 0.2.0 is deployed there.
 
 ## Improvements over the scripts
 

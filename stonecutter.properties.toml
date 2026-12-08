@@ -3,19 +3,22 @@ loomx.loom_version="1.16-SNAPSHOT"
 mod.id = "wallet"
 mod.name = "Wallet"
 mod.group = "net.vulpinegames"
-mod.version = "0.1.0"
+mod.version = "0.2.0"
 mod.channel_tag = ""
-mod.description = "Server-side economy: wallets, coin items, sign shops and plots backed by MySQL."
+mod.description = "Server-side economy: wallets, physical coins and chest sign shops, stored in SQLite or MySQL. Players join with an unmodded client."
 mod.authors = ["VulpineGames"]
 mod.contributors = []
 mod.inception_year = "2026"
 mod.license.name = "MIT"
 mod.license.url = "https://opensource.org/licenses/MIT"
 mod.license.dist = "repo"
-mod.environment = "client_and_server"
+mod.environment = "server_only"
 mod.sources_url = "https://github.com/VulpineGamesNet/Wallet"
 mod.homepage_url = "https://github.com/VulpineGamesNet/Wallet"
 mod.issues_url = "https://github.com/VulpineGamesNet/Wallet/issues"
+
+# Loaders that publishMods uploads to CurseForge/Modrinth. The others still build.
+publish.loaders = ["forge", "neoforge"]
 
 [[mod.pom.developers]]
 id = "vulpinegames"

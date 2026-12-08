@@ -18,7 +18,7 @@ import net.vulpinegames.wallet.platform.neoforge.NeoforgePlatform;
 public class Wallet {
 
 	public static final String MOD_ID = /*$ mod_id*/ "wallet";
-	public static final String MOD_VERSION = /*$ mod_version*/ "0.1.0";
+	public static final String MOD_VERSION = /*$ mod_version*/ "0.2.0";
 	public static final String MOD_FRIENDLY_NAME = /*$ mod_name*/ "Wallet";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
@@ -114,11 +114,6 @@ public class Wallet {
 		if (active == null) return java.util.List.of();
 		String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
 		return net.vulpinegames.wallet.loot.CoinLoot.rollMob(id, mob.getRandom());
-	}
-
-	public static void onInitializeClient() {
-		LOGGER.info("Initializing {} Client on {}", MOD_ID, Wallet.xplat().loader());
-		LOGGER.debug("{}: { version: {}; friendly_name: {} }", MOD_ID, MOD_VERSION, MOD_FRIENDLY_NAME);
 	}
 
 	public static Platform xplat() {
