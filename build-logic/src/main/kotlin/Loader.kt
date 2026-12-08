@@ -21,8 +21,8 @@ sealed class Loader(val id: String) {
 		override val modManifestPath = "fabric.mod.json"
 		override val excludedResources = listOf(
 			"META-INF/mods.toml", "META-INF/neoforge.mods.toml", "aw/*.cfg", ".cache", "pack.mcmeta",
-			// Forge 1.20.1 coin loot modifier - its codec only exists on Forge.
-			"data/forge/**", "data/wallet/loot_modifiers/coin_chest.json"
+			// Coin loot modifier - its codec only exists on Forge and NeoForge.
+			"data/forge/**", "data/neoforge/**", "data/wallet/loot_modifiers/coin_chest.json"
 		)
 
 		override fun generateManifest(ctx: Context): String {
@@ -59,7 +59,6 @@ sealed class Loader(val id: String) {
 				accessWidener = "aw/${ctx.currentMcVersion}.accesswidener",
 				entrypoints = mapOf(
 					"main" to listOf("${ctx.modGroup}.${ctx.modId}.platform.fabric.FabricEntrypoint"),
-					"client" to listOf("${ctx.modGroup}.${ctx.modId}.platform.fabric.FabricClientEntrypoint"),
 					"fabric-datagen" to listOf("${ctx.modGroup}.${ctx.modId}.platform.fabric.datagen.FabricDataGeneratorEntrypoint")
 				),
 				mixins = listOf("${ctx.modId}.mixins.json"),
@@ -126,15 +125,15 @@ sealed class Loader(val id: String) {
 
 	object NeoForge : ForgeLike("neoforge") {
 		override val modManifestPath = "META-INF/neoforge.mods.toml"
-		// Forge 1.20.1 coin loot modifier - its codec only exists on Forge.
+		// Each loader lists the coin loot modifier in its own namespace; drop the other's list.
 		override val excludedResources = super.excludedResources + listOf(
-			"META-INF/mods.toml", "pack.mcmeta", "data/forge/**", "data/wallet/loot_modifiers/coin_chest.json"
+			"META-INF/mods.toml", "pack.mcmeta", "data/forge/**"
 		)
 	}
 
 	object Forge : ForgeLike("forge") {
 		override val modManifestPath = "META-INF/mods.toml"
-		override val excludedResources = super.excludedResources + "META-INF/neoforge.mods.toml"
+		override val excludedResources = super.excludedResources + listOf("META-INF/neoforge.mods.toml", "data/neoforge/**")
 		val mixinConfigAttribute = "MixinConfigs"
 	}
 

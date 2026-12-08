@@ -13,6 +13,22 @@ plugins {
 
 stonecutter active file(".sc_active_version")
 
+// The coin textures as a standalone resource pack, for servers whose players do not install the
+// mod (server.properties resource-pack=...). One zip serves 1.20.1 (format 15) and 1.21.1 (34).
+// Reproducible, so its SHA-1 only changes when the textures do. The release workflow attaches it
+// to the GitHub release.
+val coinResourcePack by tasks.registering(Zip::class) {
+	group = "build"
+	description = "Builds the coin texture resource pack (build/libs/wallet-coins.zip)."
+	archiveFileName = "wallet-coins.zip"
+	destinationDirectory = layout.buildDirectory.dir("libs")
+	isPreserveFileTimestamps = false
+	isReproducibleFileOrder = true
+	from("resourcepack/pack.mcmeta")
+	from("src/main/resources/assets/icon.png") { rename { "pack.png" } }
+	from("src/main/resources/assets/minecraft") { into("assets/minecraft") }
+}
+
 stonecutter parameters {
 	constants.match(current.project.substringAfterLast('-'), "fabric", "neoforge", "forge")
 	swaps["mod_version"] = "\"${properties.get<String>("mod.version")}\";"

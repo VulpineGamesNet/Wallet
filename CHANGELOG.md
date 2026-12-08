@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+First public release, on CurseForge as "Wallet Economy".
+
+- Coin loot on NeoForge 1.21.1 now uses the `coinLoot` block of `config/wallet.json`, the same as
+  Forge 1.20.1, and is off unless enabled. The built-in data pack that always added coins to about
+  60 chest loot tables is gone. Mob coins now also work on NeoForge.
+- **ATM10: before deploying, add the `coinLoot` block from `docs/coin-loot-atm10.json` to the
+  server's Wallet config, or chests stop paying coins.** It gives the same tables, chances and
+  coins as the old data pack. The one difference: the mythic pool's extra roll for players with
+  the Luck effect is gone.
+- Coin texture resource pack `wallet-coins.zip` (1.20.1 and 1.21.1) attached to each GitHub
+  release, for `resource-pack=` in `server.properties`.
+- Server-side only: the mod no longer has any client entrypoint, and CurseForge lists it for
+  servers only. Players still join with an unmodded client, as before.
+
 ## 0.1.0
 
 First stable release.

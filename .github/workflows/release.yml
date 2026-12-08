@@ -44,16 +44,16 @@ jobs:
           fi
           echo "✓ Tag matches version."
 
-      - name: Prepare git-cliff
+      # The upload's notes are the first "## " section of CHANGELOG.md, so it must be this release's.
+      - name: Check changelog has this version on top
         run: |
-          REPO_URL="https://github.com/${{ github.repository }}"
-          sed -i "s|%%%repo_url%%%|${REPO_URL}|g" cliff.toml
-
-      - name: Generate changelog with git-cliff
-        uses: orhun/git-cliff-action@v4
-        with:
-          args: --latest --strip header --output CHANGELOG.md
-          version: 'v2.13.1'
+          TAG="${GITHUB_REF_NAME#v}"
+          FIRST=$(grep -m1 '^## ' CHANGELOG.md | sed 's/^## //' | tr -d '\r')
+          if [[ "$FIRST" != "$TAG" ]]; then
+            echo "::error::CHANGELOG.md starts with '## $FIRST', expected '## $TAG'."
+            exit 1
+          fi
+          echo "✓ CHANGELOG.md starts with $TAG."
 
       - name: Setup JDK
         uses: actions/setup-java@v4
@@ -84,3 +84,20 @@ jobs:
           PUB_MAVEN_CENTRAL_USERNAME: ${{ secrets.PUB_MAVEN_CENTRAL_USERNAME }}
           PUB_MAVEN_CENTRAL_PASSWORD: ${{ secrets.PUB_MAVEN_CENTRAL_PASSWORD }}
         run: ./gradlew publishMods --no-daemon --stacktrace --console=plain
+
+      # Coin textures for players without the mod. On every release, so
+      # releases/latest/download/wallet-coins.zip always serves the newest pack.
+      - name: Attach coin resource pack to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./gradlew coinResourcePack --no-daemon --console=plain
+          PACK=build/libs/wallet-coins.zip
+          SHA1=$(sha1sum "$PACK" | cut -d' ' -f1)
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            awk '/^## /{n++; next} n==1' CHANGELOG.md > release-notes.md
+            printf '\nCoin resource pack: `wallet-coins.zip`, SHA-1 `%s`\n' "$SHA1" >> release-notes.md
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Wallet ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$PACK" --clobber
+          echo "Coin resource pack SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
