@@ -35,7 +35,12 @@ that is not that section's heading. The CurseForge page text lives in
 texture resource pack (`./gradlew coinResourcePack`, one zip for 1.20.1 and
 1.21.1) and attaches it to the GitHub release, so
 `releases/latest/download/wallet-coins.zip` is a permanent link to the newest
-pack. The CurseForge project is "Wallet Economy"
+pack. On CurseForge the pack is its own project, "Wallet Economy Coins"
+(`PUB_CURSEFORGE_PACK_PROJECT_ID`), because CurseForge pages may not link
+downloads hosted elsewhere: run the `coin pack` workflow by hand when the
+textures change, and it uploads the zip and prints the `server.properties`
+lines for that file. The page text lives in `docs/curseforge-coins-description.md`.
+The CurseForge project is "Wallet Economy"
 (slug `wallet-economy`, since `wallet` is another mod); addons declare it as
 their required CurseForge dependency.
 

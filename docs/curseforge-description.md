@@ -49,15 +49,12 @@ an SQLite database at `<world>/wallet.db`. To share one economy between several 
 
 ## Coin textures
 
-Each coin has its own texture, delivered by a ready-made resource pack that works on 1.20.1 and
-1.21.1. To send it to players automatically when they join, add this to `server.properties`:
-
-```
-resource-pack=https://github.com/VulpineGamesNet/Wallet/releases/latest/download/wallet-coins.zip
-```
-
-Players can also download it from the same link and enable it under Options → Resource Packs.
-Without the pack, coins look like gold nuggets with their value in the name.
+Each coin has its own texture, from the ready-made
+[Wallet Economy Coins](https://www.curseforge.com/minecraft/texture-packs/wallet-economy-coins)
+resource pack, which works on 1.20.1 and 1.21.1. Players can install it themselves, or the server
+can send it to them when they join: the pack's page lists the `resource-pack` and
+`resource-pack-sha1` lines to add to `server.properties`. Without the pack, coins look like gold
+nuggets named "Coin", with their value in the tooltip.
 
 ## Links
 
