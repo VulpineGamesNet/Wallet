@@ -1,0 +1,106 @@
+name: coin pack
+
+# Uploads the coin texture resource pack (./gradlew coinResourcePack) to its own CurseForge
+# project, "Wallet Economy Coins" (vars.PUB_CURSEFORGE_PACK_PROJECT_ID). Run it by hand when the
+# coin textures change; the mod releases don't touch the pack. Uses the same CurseForge token as
+# the mod (secrets.PUB_CURSEFORGE_TOKEN). With vars.PUB_DRY_RUN = true it builds and prints the
+# upload metadata without uploading.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pack version for the file name and title (default mod.version)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload coin pack
+    runs-on: ubuntu-latest
+
+    env:
+      CF_API: https://minecraft.curseforge.com/api
+      CF_PROJECT_ID: ${{ vars.PUB_CURSEFORGE_PACK_PROJECT_ID }}
+      CF_TOKEN: ${{ secrets.PUB_CURSEFORGE_TOKEN }}
+      DRY_RUN: ${{ vars.PUB_DRY_RUN }}
+      # Minecraft versions the pack is tagged with; pack.mcmeta covers formats 15-34.
+      GAME_VERSIONS: '["1.20.1", "1.21.1"]'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: 'microsoft'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build pack
+        run: ./gradlew coinResourcePack --no-daemon --console=plain
+
+      - name: Upload to CurseForge
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CF_PROJECT_ID" ]]; then
+            echo "::error::Set the repository variable PUB_CURSEFORGE_PACK_PROJECT_ID."; exit 1
+          fi
+          VERSION="${INPUT_VERSION:-$(grep '^mod\.version' stonecutter.properties.toml | cut -d'"' -f2)}"
+          [[ "$VERSION" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::Invalid version '$VERSION'."; exit 1; }
+          FILE="wallet-economy-coins-${VERSION}.zip"
+          cp build/libs/wallet-coins.zip "$FILE"
+          SHA1=$(sha1sum "$FILE" | cut -d' ' -f1)
+
+          # CurseForge wants its own game version IDs: the Minecraft entries (version types
+          # with slug minecraft-*) whose names are in GAME_VERSIONS.
+          if [[ -n "$CF_TOKEN" ]]; then
+            curl -fsS -H "X-Api-Token: $CF_TOKEN" "$CF_API/game/version-types" > types.json
+            curl -fsS -H "X-Api-Token: $CF_TOKEN" "$CF_API/game/versions" > versions.json
+            IDS=$(jq -c --argjson names "$GAME_VERSIONS" --slurpfile types types.json '
+              ([$types[0][] | select(.slug | startswith("minecraft-")) | .id]) as $mc
+              | [.[] | select((.gameVersionTypeID as $t | $mc | index($t)) and (.name as $n | $names | index($n))) | .id]
+              | unique' versions.json)
+          elif [[ "$DRY_RUN" == "true" ]]; then
+            IDS='[]'
+          else
+            echo "::error::Secret PUB_CURSEFORGE_TOKEN is not set."; exit 1
+          fi
+          if [[ "$DRY_RUN" != "true" && $(jq length <<<"$IDS") -ne $(jq length <<<"$GAME_VERSIONS") ]]; then
+            echo "::error::Expected one CurseForge ID per version in $GAME_VERSIONS, got $IDS."; exit 1
+          fi
+
+          META=$(jq -nc --arg name "Wallet Economy Coins $VERSION" --argjson ids "$IDS" \
+            --arg log "Coin textures for Wallet Economy $VERSION. SHA-1: $SHA1" \
+            '{displayName: $name, changelog: $log, changelogType: "markdown", gameVersions: $ids, releaseType: "release"}')
+          echo "Metadata: $META"
+
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "Dry run: not uploading $FILE (SHA-1 $SHA1)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          RESPONSE=$(curl -fsS -H "X-Api-Token: $CF_TOKEN" \
+            --form-string "metadata=$META" -F "file=@$FILE" \
+            "$CF_API/projects/$CF_PROJECT_ID/upload-file")
+          FILE_ID=$(jq -r .id <<<"$RESPONSE")
+          [[ "$FILE_ID" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected response: $RESPONSE"; exit 1; }
+
+          # Direct CDN link for server.properties: files/<first 4 digits>/<rest, no leading zeros>/<name>.
+          REST=$((10#${FILE_ID:4}))
+          URL="https://mediafilez.forgecdn.net/files/${FILE_ID:0:4}/${REST}/${FILE}"
+          {
+            echo "Uploaded $FILE as CurseForge file $FILE_ID (it goes through moderation first)."
+            echo
+            echo '```'
+            echo "resource-pack=$URL"
+            echo "resource-pack-sha1=$SHA1"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
