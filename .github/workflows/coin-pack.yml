@@ -93,9 +93,8 @@ jobs:
           FILE_ID=$(jq -r .id <<<"$RESPONSE")
           [[ "$FILE_ID" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected response: $RESPONSE"; exit 1; }
 
-          # Direct CDN link for server.properties: files/<first 4 digits>/<rest, no leading zeros>/<name>.
-          REST=$((10#${FILE_ID:4}))
-          URL="https://mediafilez.forgecdn.net/files/${FILE_ID:0:4}/${REST}/${FILE}"
+          # Direct CDN link for server.properties: files/<id / 1000>/<id % 1000>/<name>.
+          URL="https://mediafilez.forgecdn.net/files/$((FILE_ID / 1000))/$((FILE_ID % 1000))/${FILE}"
           {
             echo "Uploaded $FILE as CurseForge file $FILE_ID (it goes through moderation first)."
             echo

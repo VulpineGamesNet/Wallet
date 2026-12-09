@@ -15,8 +15,8 @@ Options → Resource Packs.
 `server.properties` (they point at the newest file on this page):
 
 ```
-resource-pack=RESOURCE_PACK_URL
-resource-pack-sha1=RESOURCE_PACK_SHA1
+resource-pack=https://mediafilez.forgecdn.net/files/10162/885/wallet-economy-coins-0.2.0.zip
+resource-pack-sha1=988a6e2a074a325848251b457481dadf010f0884
 ```
 
 Add `require-resource-pack=true` if players must accept it to join.
