@@ -86,6 +86,16 @@ SQLite location (relative paths resolve against the server directory).
 behavior). DeceasedCraft sets `false` - its shops always matched by item id
 and its DB templates were written under that rule.
 
+`coins`: optional list of item coins that replace the built-in gold-nugget
+coins, e.g. `[{"item": "apocalypsenow:money_block", "value": 9, "name": "Money Block"},
+{"item": "apocalypsenow:money", "value": 1, "name": "Money"}]`. Matched by item
+id (any NBT), used by deposit, withdraw and coin loot (`coin` values in the
+loot pools must be one of these values). Include a value-1 coin. A bad block
+is logged and the built-in coins stay.
+
+`coinRightClickDeposit`: right-click a coin in the air to deposit it (default
+`true`). DeceasedCraft sets `false`: its money is also spent at NPC shops.
+
 `walletTop`: enables `/wallet top` (top-10 balance leaderboard, server wallet
 excluded). Off by default; the command is hidden while disabled. Flipping it
 takes a `/reload` (or restart) to show up in tab completion.

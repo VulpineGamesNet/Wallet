@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0-dc.1 (deceasedcraft branch)
+
+DeceasedCraft-only branch, long-lived, never merged into main: rebase it onto each main
+release and bump the `-dc.N` suffix.
+
+- Item coins: a `"coins"` block in `config/wallet.json` makes any items the currency instead of
+  the built-in gold-nugget coins, e.g. a modpack's own money:
+  `[{"item": "apocalypsenow:money_block", "value": 9}, {"item": "apocalypsenow:money", "value": 1}]`.
+  Deposit, withdraw (greedy, largest first) and coin loot all use them, matched by item id
+  whatever the NBT. Item coins never block clicks on blocks, so a placeable money block stays
+  placeable. A block that does not validate (unknown item, value below 1, duplicates) is logged
+  and the built-in coins stay. Optional `"name"` per coin for chat; default is from the item id.
+- `"coinRightClickDeposit": false` turns off deposit-by-right-click, for servers where the coin item
+  is also spent elsewhere (NPC shops). `/wallet deposit` still works. Default stays on.
+
 ## 0.2.0
 
 First public release, on CurseForge as "Wallet Economy".

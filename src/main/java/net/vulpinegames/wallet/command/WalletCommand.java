@@ -61,7 +61,7 @@ public final class WalletCommand {
 				src.sendSystemMessage(Msg.yellow("/wallet balance").append(Msg.gray(" - Check your balance")));
 				src.sendSystemMessage(Msg.yellow("/wallet pay <player> <amount>").append(Msg.gray(" - Send money")));
 				src.sendSystemMessage(Msg.yellow("/wallet withdraw <amount>").append(Msg.gray(" - Withdraw as coins (auto-split)")));
-				src.sendSystemMessage(Msg.yellow("/wallet withdraw <amount> <denom>").append(Msg.gray(" - Withdraw as specific coin (1/10/100/1000)")));
+				src.sendSystemMessage(Msg.yellow("/wallet withdraw <amount> <denom>").append(Msg.gray(" - Withdraw as specific coin (" + CoinDenomination.valuesList().replace(", ", "/") + ")")));
 				src.sendSystemMessage(Msg.yellow("/wallet deposit").append(Msg.gray(" - Deposit all coins")));
 				src.sendSystemMessage(Msg.yellow("/wallet deposit <amount>").append(Msg.gray(" - Deposit specific value")));
 				src.sendSystemMessage(Msg.yellow("/wallet history").append(Msg.gray(" - Transaction history")));
@@ -95,8 +95,10 @@ public final class WalletCommand {
 					src.sendSystemMessage(Msg.gold("--- Coin Commands ---"));
 					src.sendSystemMessage(Msg.yellow("/wallet withdraw <amount>").append(Msg.gray(" - Withdraw as coins (auto-split)")));
 					src.sendSystemMessage(Msg.yellow("/wallet withdraw <amount> <denom>").append(Msg.gray(" - Withdraw as specific coin")));
-					src.sendSystemMessage(Msg.gray("  Denominations: 1, 10, 100, 1000, 10000"));
-					src.sendSystemMessage(Msg.gray("  Example: /wallet withdraw 100 10 = 10x $10 coins"));
+					src.sendSystemMessage(Msg.gray("  Denominations: " + CoinDenomination.valuesList()));
+					if (!CoinDenomination.usingItemCoins()) {
+						src.sendSystemMessage(Msg.gray("  Example: /wallet withdraw 100 10 = 10x $10 coins"));
+					}
 					src.sendSystemMessage(Msg.yellow("/wallet deposit").append(Msg.gray(" - Deposit all coins in inventory")));
 					src.sendSystemMessage(Msg.yellow("/wallet deposit <amount>").append(Msg.gray(" - Deposit specific value from coins")));
 					src.sendSystemMessage(Msg.gold("--- Other ---"));
@@ -334,7 +336,7 @@ public final class WalletCommand {
 
 		if (denomination != 0) {
 			if (CoinDenomination.byValue(denomination) == null) {
-				ctx.getSource().sendFailure(Msg.red("Invalid denomination. Use 1, 10, 100, 1000, or 10000"));
+				ctx.getSource().sendFailure(Msg.red("Invalid denomination. Use " + CoinDenomination.valuesList()));
 				return 0;
 			}
 			if (withdrawAmount % denomination != 0) {
@@ -367,11 +369,11 @@ public final class WalletCommand {
 
 			int remaining = withdrawAmount;
 			List<String> parts = new ArrayList<>();
-			for (CoinDenomination denom : CoinDenomination.ALL) {
+			for (CoinDenomination denom : CoinDenomination.all()) {
 				if (remaining >= denom.value()) {
 					int count = remaining / denom.value();
 					remaining = remaining % denom.value();
-					parts.add(count + "x $" + denom.value());
+					parts.add(count + "x " + Coins.shortLabel(denom));
 				}
 			}
 			player.sendSystemMessage(Msg.empty()
@@ -382,12 +384,13 @@ public final class WalletCommand {
 		} else {
 			Coins.giveSpecific(player, withdrawAmount, denomination);
 			int coinCount = withdrawAmount / denomination;
-			ks().history().addEntry(uuid, "withdraw", withdrawAmount, null, coinCount + "x $" + denomination + " coins");
+			String what = coinCount + "x " + Coins.shortLabel(CoinDenomination.byValue(denomination));
+			ks().history().addEntry(uuid, "withdraw", withdrawAmount, null, what);
 			player.sendSystemMessage(Msg.empty()
 				.append(Msg.gold("Withdrew "))
 				.append(Msg.green(Msg.formatBalance(withdrawAmount)))
 				.append(Msg.gold(" as "))
-				.append(Msg.yellow(coinCount + "x $" + denomination + " coins")));
+				.append(Msg.yellow(what)));
 		}
 		return 1;
 	}
